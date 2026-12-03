@@ -48,7 +48,13 @@ app.whenReady().then(async () => {
   window.webContents.on("will-navigate", (event, url) => {
     if (new URL(url).origin !== origin) event.preventDefault();
   });
-  await window.loadURL(origin);
+  let closing = false;
+  window.on("close", () => { closing = true; });
+  try {
+    await window.loadURL(origin);
+  } catch (error) {
+    if (!closing) throw error;
+  }
 }).catch((error) => {
   console.error(error.message);
   app.exit(1);
