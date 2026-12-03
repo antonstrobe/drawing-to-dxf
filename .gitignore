@@ -40,3 +40,4 @@
 /notices/*
 !/notices/Ollama-LICENSE.txt
 !/notices/CUDA-EULA.txt
+!/desktop/check-close.cjs
