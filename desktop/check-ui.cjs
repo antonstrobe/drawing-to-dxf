@@ -34,6 +34,14 @@ async function check() {
     const download = button("Скачать DXF");
     const confirm = button("Подтвердить геометрию и размеры");
     const recognize = button("Распознать");
+    async function waitForDownload(enabled) {
+      // Streamlit retains the prior widget briefly while applying a rerun.
+      await page.waitForFunction(wanted => {
+        const matches = [...document.querySelectorAll("button")].filter(
+          el => el.textContent.trim() === "Скачать DXF" && el.getClientRects().length);
+        return matches.length === 1 && !matches[0].disabled === wanted;
+      }, enabled);
+    }
     const upload = page.locator("input[type=file]");
     const number = (id) => page.getByRole("spinbutton", { name: "Значение №" + id, exact: true });
     async function setNumber(id, value) {
@@ -87,12 +95,12 @@ async function check() {
     await checkRow(false);
     await button("Загрузить пример").click();
     await download.waitFor();
-    assert.ok(await download.isDisabled());
+    await waitForDownload(false);
     await page.locator('img[alt="Выбранная область чертежа"]').waitFor();
     if (mode === "offline") {
       await recognize.click();
       await visible("Локальная Ollama недоступна");
-      assert.ok(await download.isDisabled());
+      await waitForDownload(false);
       evidence.checks.push("Ollama остановлена, Electron показывает отказ, скачивание отключено");
     } else {
       for (const name of ["plate-120x70", "step-80x50"]) {
@@ -107,18 +115,18 @@ async function check() {
           await setNumber(1, "0");
           await confirm.click();
           await visible("Нет масштаба.");
-          assert.ok(await download.isDisabled());
+          await waitForDownload(false);
           await setNumber(1, "120");
           await setNumber(2, "79");
           await confirm.click();
           await visible("Конфликт размеров.");
-          assert.ok(await download.isDisabled());
+          await waitForDownload(false);
           await setNumber(2, "70");
           evidence.checks.push("Нулевая опора и конфликт 79/70 мм заблокировали скачивание");
         }
         await confirm.click();
         await visible("Проверено. Масштаб");
-        assert.ok(await download.isEnabled());
+        await waitForDownload(true);
         const output = path.join(profile, name + ".dxf");
         // Тест выбирает временный файл вместо ручного выбора в нативном диалоге.
         // Записываемые байты формирует штатный DownloadItem Electron.
@@ -159,13 +167,13 @@ async function check() {
       await number(1).fill("121");
       await save.click();
       assert.equal(Number((await number(1).inputValue()).replace(",",".")),121);
-      assert.ok(await download.isDisabled());
+      await waitForDownload(false);
       evidence.checks.push("PNG: подписи распознаны, значение исправлено, экспорт отключён");
       await upload.setInputFiles(testFile("unreadable.png"));
       await visible("страница 1 · unreadable.png");
       await analyze();
       await visible("Получен ответ Gemma. Подписей: 0.");
-      assert.ok(await download.isDisabled());
+      await waitForDownload(false);
       evidence.checks.push("Нечитаемый PNG: ноль подписей и запрет экспорта");
     }
     assert.equal(evidence.externalRequests.length, 0);
