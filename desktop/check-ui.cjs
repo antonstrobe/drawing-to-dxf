@@ -3,15 +3,16 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
-const [mode, profile] = process.argv.slice(2);
-const root = path.dirname(__dirname);
+const [mode, profile, bundleRoot] = process.argv.slice(2);
+const root = bundleRoot || path.dirname(__dirname);
 const results = path.join(root, "results");
 const testFile = (name) => path.join(root, "examples", name);
 
 async function check() {
+  await fs.mkdir(results, {recursive:true});
   const instance = await _electron.launch({
-    executablePath: require("electron"),
-    args: ["--user-data-dir=" + profile, __dirname],
+    executablePath: path.join(root, "desktop", "node_modules", "electron", "dist", "electron.exe"),
+    args: ["--user-data-dir=" + profile, path.join(root, "desktop")],
     cwd: root,
     chromiumSandbox: true,
   });
