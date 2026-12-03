@@ -1,4 +1,5 @@
 import base64
+import json
 import hashlib
 import io
 import math
@@ -8,7 +9,7 @@ from pathlib import Path
 import streamlit as st
 from PIL import ImageDraw
 
-from cad import export_dxf, geometry, scale_for
+from cad import profile_mm, export_dxf, geometry, scale_for
 from drawing import metadata, read_view
 from vision import MODEL, recognize
 from model_install import setup_panel
@@ -313,3 +314,19 @@ for i,value,unit,kind,target in edits:
 table.dataframe(rows,hide_index=True)
 st.success(f"Проверено. Масштаб {ss.verified[2]:.6g} мм/{view.unit}. DXF повторно открыт.")
 st.download_button("Скачать DXF",ss.verified[1],file_name=f"{Path(name).stem}-p{page}.dxf",mime="application/dxf")
+
+st.subheader("Модель для STEP")
+st.caption("Профиль постоянной толщины. Все внутренние контуры становятся сквозными отверстиями. Основание на Z = 0.")
+thickness = st.number_input("Толщина детали, мм", min_value=0.0, value=None, step=0.5,
+                            format="%.3f", placeholder="Введите по чертежу", key=f"thickness{ss.version}")
+if thickness and math.isfinite(thickness):
+    loops, circles = profile_mm(g, ss.verified[2])
+    payload = json.dumps({"loops": loops, "circles": circles, "thickness": thickness},
+                         separators=(",", ":"), allow_nan=False).encode("ascii")
+    token = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+    if len(token) < 1500000:
+        st.link_button("Открыть 3D в Cascade Studio", "http://127.0.0.1:8517/cascade#" + token)
+    else:
+        st.error("Профиль слишком велик для передачи в окно Cascade Studio.")
+else:
+    st.caption("Чтобы открыть 3D, задайте положительную толщину.")

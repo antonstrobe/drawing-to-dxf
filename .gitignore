@@ -41,3 +41,17 @@
 !/notices/Ollama-LICENSE.txt
 !/notices/CUDA-EULA.txt
 !/desktop/check-close.cjs
+
+!/desktop/studio.cjs
+!/desktop/check-step.cjs
+!/desktop/solid/
+!/desktop/solid/model.js
+!/desktop/solid/view.js
+!/desktop/solid/view.html
+!/check_step.py
+!/windows/prepare_cascade.py
+!/notices/Tweakpane-LICENSE.txt
+!/notices/Dockview-LICENSE.txt
+!/notices/LICENSE_LGPL_21.txt
+!/notices/OCCT_LGPL_EXCEPTION.txt
+!/desktop/check-profiles.cjs

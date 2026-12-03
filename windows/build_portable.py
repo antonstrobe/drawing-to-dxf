@@ -14,7 +14,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = 64 * 1024
 APP = ("app.py", "cad.py", "drawing.py", "vision.py", "model_install.py", "launcher.py",
-       ".streamlit/config.toml", "desktop/main.cjs", "desktop/package.json",
+       ".streamlit/config.toml", "desktop/main.cjs", "desktop/studio.cjs", "desktop/package.json",
        "examples/plate-120x70.pdf", "examples/step-80x50.pdf", "examples/unreadable.png",
        "LICENSE", "LICENSE-AGPL-3.0.txt", "NOTICE.md", "notices/Ollama-LICENSE.txt", "notices/CUDA-EULA.txt")
 
@@ -34,6 +34,8 @@ def tree(folder, prefix, excluded=()):
 def payload():
     for name in APP:
         yield ROOT/name, name
+    yield from tree(ROOT/"desktop/solid", "desktop/solid")
+    yield from tree(ROOT/"runtime/cascade", "runtime/cascade")
     base = Path(sys.base_prefix)
     for name in ("python.exe", "python3.dll", "python312.dll", "vcruntime140.dll",
                  "vcruntime140_1.dll", "LICENSE.txt"):

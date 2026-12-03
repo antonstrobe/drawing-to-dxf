@@ -1,5 +1,10 @@
-const { app, BrowserWindow, Menu, nativeTheme, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, nativeTheme, session, shell, protocol } = require("electron");
 const path = require("node:path");
+
+const { openModel } = require("./studio.cjs");
+protocol.registerSchemesAsPrivileged([{scheme:"cadstudio", privileges:{
+  standard:true, secure:true, supportFetchAPI:true, corsEnabled:true,
+}}]);
 
 const origin = "http://127.0.0.1:8517";
 const profile = app.commandLine.getSwitchValue("user-data-dir");
@@ -42,6 +47,10 @@ app.whenReady().then(async () => {
     webPreferences: { session: local, nodeIntegration: false, contextIsolation: true, sandbox: true },
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith(origin + "/cascade#")) {
+      const hash = new URL(url).hash;
+      if (hash.length < 1500001 && /^#[A-Za-z0-9_-]+$/.test(hash)) openModel(window, hash);
+    }
     if (url === "https://ollama.com/library/gemma4:e2b") shell.openExternal(url);
     return { action: "deny" };
   });

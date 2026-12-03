@@ -111,17 +111,22 @@ def scale_for(g, a, b, length, checks):
     return scale
 
 
-def export_dxf(g, scale):
+def profile_mm(g, scale):
     x0, _, _, y1 = g.bounds
 
     def xy(p):
         return ((p[0]-x0)*scale, (y1-p[1])*scale)
 
+    loops = [[xy(p) for p in loop] for loop in g.loops]
+    circles = [(xy(p), r*scale) for p, r in g.circles]
+    return loops, circles
+
+
+def export_dxf(g, scale):
+    loops, circles = profile_mm(g, scale)
     doc = ezdxf.new("R2010", units=ezdxf.units.MM)
     doc.header["$MEASUREMENT"] = 1
     model = doc.modelspace()
-    loops = [[xy(p) for p in loop] for loop in g.loops]
-    circles = [(xy(p), r*scale) for p, r in g.circles]
     for loop in loops:
         model.add_lwpolyline(loop, close=True)
     for center, radius in circles:

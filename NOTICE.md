@@ -8,3 +8,8 @@ CPython использует лицензию PSF; Electron и Ollama имеют
 
 Это локальное настольное приложение. Для участия в PLE требуется отдельный harness и соблюдение условий Kaggle для конкретной заявки. [Правила Kaggle](https://www.kaggle.com/competitions/physical-engineerings-last-exam/rules)
 
+
+
+## Cascade Studio
+
+Интерфейс Cascade Studio и cascade-core поставляются по MIT. Встроенный opencascade.js использует LGPL 2.1, OCCT распространяется по LGPL 2.1 с исключением Open CASCADE. Тексты условий включены в runtime/cascade/licenses. WASM находится в отдельном файле cascadestudio.wasm внутри переносимого архива. Сборку можно повторить и заменить CAD-библиотеку в своём экземпляре исходников. Roboto Black, Copyright 2011 Google Inc., используется по Apache 2.0. [Исходники Studio](https://github.com/zalo/CascadeStudio/tree/4fabeebd16a39c8f08aa630ccb8f3ed471f95a78) · [Исходники WASM-обёртки](https://github.com/zalo/opencascade.js/tree/03c26253880a1a561a03bfd1588475a56bc8eef0) · [Исходники ядра OCCT](https://github.com/Open-Cascade-SAS/OCCT/tree/V8_0_0_rc4)

@@ -1,3 +1,4 @@
+const { checkModel } = require("./check-step.cjs");
 const { _electron } = require("playwright-core");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -139,6 +140,13 @@ async function check() {
         assert.equal(state, "completed", "Electron не завершил скачивание DXF");
         await fs.copyFile(output, path.join(results, name + "-ui.dxf"));
         evidence.checks.push(name + ": скачан DXF из окна Electron");
+        const open3d = page.getByRole("link", {name:"Открыть 3D в Cascade Studio"});
+        assert.equal(await open3d.count(), 0, "Без толщины модель должна быть недоступна");
+        const thickness = page.getByRole("spinbutton", {name:"Толщина детали, мм"});
+        await thickness.fill(name === "plate-120x70" ? "8" : "5");
+        await thickness.press("Enter");
+        const summary = await checkModel(instance,page,name,results,() => open3d.click());
+        evidence.checks.push(name + ": " + summary);
         if (name === "plate-120x70") {
           await page.getByRole("heading", { name:"Чертёж",exact:true }).scrollIntoViewIfNeeded();
           await page.screenshot({path:path.join(results,"ui-verified.png")});
