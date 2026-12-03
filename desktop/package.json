@@ -1,0 +1,13 @@
+{
+  "name": "drawing-to-dxf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Локальное окно Чертёж в DXF",
+  "main": "main.cjs",
+  "dependencies": {
+    "electron": "45.6.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2"
+  }
+}
