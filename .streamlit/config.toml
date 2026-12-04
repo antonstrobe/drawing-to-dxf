@@ -1,3 +1,7 @@
+[global]
+# Always send the contents over loopback when a previously seen drawing is reopened.
+minCachedMessageSize = 2147483647
+
 [server]
 address = "127.0.0.1"
 headless = true

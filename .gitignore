@@ -60,6 +60,7 @@
 !/desktop/solid/projections.js
 !/axonometry.py
 !/desktop/check-preview.cjs
+!/desktop/check-switch.cjs
 
 !/section_preview.py
 !/section_review.py
