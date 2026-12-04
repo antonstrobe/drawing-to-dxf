@@ -6,6 +6,7 @@ import cv2 as cv
 import numpy as np
 from shapely.geometry import Polygon
 
+from hub_preview import fit_hub
 from axonometry import fit_flange_faces
 from section_preview import fit_sections
 
@@ -132,6 +133,29 @@ def _agreement(profiles):
     return min(np.sum(projected[k]&v)/max(1,np.sum(projected[k]|v)) for k,v in masks.items())
 
 
+def remove_sheet_border(gray):
+    h,w=gray.shape
+    boundary=[]
+    for axis,view in enumerate((gray,gray.T)):
+        height,width=view.shape
+        mask=(view<220).astype(np.uint8)
+        line=cv.morphologyEx(mask,cv.MORPH_CLOSE,np.ones((1,max(3,width//180)),np.uint8))
+        # Only long continuous lines near the sheet margins qualify.
+        length=max(16,int(width*.72))
+        long=cv.morphologyEx(line,cv.MORPH_OPEN,np.ones((1,length),np.uint8))
+        idx=np.flatnonzero(long.sum(axis=1)>=length)
+        boundary.append(([int(k) for k in idx if k<height*.16],
+                         [int(k) for k in idx if k>height*.84]))
+    if sum(bool(side) for pair in boundary for side in pair)<3:
+        return gray,False
+    clean=gray.copy()
+    for axis,pair in enumerate(boundary):
+        view=clean.T if axis else clean
+        for line in (*pair[0],*pair[1]):
+            view[max(0,line-1):line+2]=255
+    return clean,True
+
+
 def reconstruct(image):
     gray = np.asarray(image.convert("L"))
     h,w = gray.shape
@@ -144,6 +168,10 @@ def reconstruct(image):
     threshold,_ = cv.threshold(gray,0,255,cv.THRESH_BINARY+cv.THRESH_OTSU)
     if float(np.percentile(gray,99))-float(gray.min())<35:
         return None
+    gray,framed=remove_sheet_border(gray)
+    hub=fit_hub(gray,ratio)
+    if hub:
+        return {"hub":hub,"boxes":hub["boxes"]}
     sections = fit_sections(gray,ratio)
     if sections:
         return {"sections":sections,"boxes":sections["boxes"]}
@@ -177,14 +205,28 @@ def reconstruct(image):
     if not attempts:
         return {"iso":iso,"boxes":{"iso":iso["box"]}} if iso else None
 
+    masks={id(a):{k:_mask(rings) for k,rings in a[1].items()} for a in attempts}
     def support(attempt):
-        views,profiles,_ = attempt
-        return sum(other.keys()==views.keys() and all(
-            len(other[k].holes)==len(v.holes) and
-            max(abs(a-b) for a,b in zip(v.box,other[k].box)) <= max(5,max(v.box[2:])*0.03)
-            for k,v in views.items()) for other,_,_ in attempts)
+        views,_,_ = attempt
+        votes=0
+        for candidate in attempts:
+            other=candidate[0]
+            if other.keys()!=views.keys():
+                continue
+            for k,v in views.items():
+                a,b=masks[id(attempt)][k],masks[id(candidate)][k]
+                if (len(other[k].holes)!=len(v.holes) or
+                    max(abs(s-t) for s,t in zip(v.box,other[k].box))>max(5,max(v.box[2:])*.03) or
+                    np.count_nonzero(a & b)<.94*np.count_nonzero(a | b)):
+                    break
+            else:
+                votes+=1
+        return votes
 
-    best = max(attempts,key=lambda a:(support(a)>=2,len(a[0]),support(a),a[2]))
+    attempts_ok=[a for a in attempts if support(a)>=2 and (not framed or len(a[0])>=2) and a[2]>=.88]
+    if not attempts_ok:
+        return {"iso":iso,"boxes":{"iso":iso["box"]}} if iso else None
+    best = max(attempts_ok,key=lambda a:(support(a)>=2,len(a[0]),support(a),a[2]))
     views,profiles,fit = best
     front = views["front"]
     width,height = front.box[2:]

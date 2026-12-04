@@ -32,6 +32,12 @@ def show(g, draft, scale, thickness, issue, method, reviewed=None):
                  "thickness":thickness if checked else span*factor*0.065}
         if not checked:
             st.caption("Профиль из PDF. Глубина условная до подтверждения масштаба и ввода толщины.")
+    elif draft and draft.get("hub"):
+        hub=draft["hub"]
+        model={"kind":"hub",**hub["shape"]}
+        st.caption(f"Черновик по плану и разрезу. Фланец, коническая ступица, центральное и два боковых отверстия. "
+                   f"Совпали {hub['passes']} из 3 проходов. Размеры оценены по изображению.")
+        st.caption("Для STEP укажите габариты и проверьте размеры в форме под моделью.")
     elif draft and draft.get("sections"):
         sections = draft["sections"]
         model = {k:sections[k] for k in ("adds","cuts","bores","height")} | {"kind":"sections"}

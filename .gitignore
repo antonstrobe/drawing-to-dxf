@@ -62,6 +62,10 @@
 !/desktop/check-preview.cjs
 !/desktop/check-switch.cjs
 
+!/hub_preview.py
+!/hub_review.py
+!/desktop/solid/hub.js
+!/test_hub_preview.py
 !/section_preview.py
 !/section_review.py
 !/test_section_review.py

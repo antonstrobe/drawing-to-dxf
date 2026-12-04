@@ -8,6 +8,8 @@ from pathlib import Path
 import streamlit as st
 from PIL import ImageDraw
 
+from hub_preview import draw_hub
+from hub_review import review_hub
 from section_review import review as review_sections
 from preview_panel import show as show_part, encode
 from raster_preview import reconstruct
@@ -81,6 +83,8 @@ def preview(view, g, a, b, zoom, overlay, dimensions, draft):
             for label,(left,top,width,height) in draft["boxes"].items():
                 draw.rectangle((left,top,left+width-1,top+height-1),outline="#4bdeb0",width=2)
                 draw.text((left+3,top+3),{"front":"F","top":"T","side":"S","iso":"ISO"}[label],fill="white",stroke_width=1,stroke_fill="black")
+        if draft and draft.get("hub"):
+            draw_hub(draw,draft["hub"])
         for p,q in view.lines:
             draw.line((xy(p),xy(q)),fill="#4bdeb0",width=3)
         for i, ((cx,cy),rad) in enumerate(view.circles,1):
@@ -168,6 +172,8 @@ with right:
                                 key=f"thickness{digest}{page}{roi}")
 
     reviewed = None
+    if draft and draft.get("hub") and not ss.get("auto_read"):
+        reviewed = review_hub(draft["hub"], f"{digest}/{page}/{roi}")
     if draft and draft.get("sections") and not ss.get("auto_read"):
         reviewed = review_sections(draft["sections"], f"{digest}/{page}/{roi}")
 

@@ -1,4 +1,5 @@
 import {makeProjections, makeFlanges, makeSections, inspectSections} from "./projections.js";
+import {makeHub,inspectHub} from "./hub.js";
 import {makePart, inspectStep} from "./model.js";
 
 const frame = document.querySelector("#studio");
@@ -22,6 +23,24 @@ function parseProfile() {
   const raw = JSON.parse(atob(location.hash.slice(1).replace(/-/g,"+").replace(/_/g,"/")));
   const point = a => Array.isArray(a) && a.length === 2 && a.every(Number.isFinite);
   const positive = n => Number.isFinite(n) && n > 0;
+  if (raw.kind==="hub" || raw.kind==="checkedHub") {
+    const keys=["pitchRadius","lugRadius","flangeRadius","bore","bolt","foot","neck","baseHeight","height",
+                "padHeight","padTop","padBottom","counter","counterDepth"];
+    const p=Object.fromEntries(keys.map(k=>[k,raw[k]]));
+    if (!keys.every(k=>Number.isFinite(p[k]) && p[k]>=0 && p[k]<5000) ||
+        ![p.bore,p.bolt,p.baseHeight].every(positive) ||
+        !(p.flangeRadius>p.lugRadius && p.flangeRadius-p.lugRadius<p.pitchRadius &&
+          p.bolt<p.lugRadius && p.bore<p.neck && p.neck<p.foot && p.foot<p.flangeRadius &&
+          p.bolt+p.foot<p.pitchRadius && p.baseHeight+p.padHeight<p.height &&
+          (!p.padHeight || (p.padBottom>=p.padTop && p.padTop>p.bolt && p.padBottom<p.lugRadius)) &&
+          (!p.counter || (p.counter>p.bore && p.counter<p.foot && p.counterDepth>0 && p.counterDepth<p.height))))
+      throw Error("Несогласованные размеры ступицы и фланца.");
+    if (raw.kind==="checkedHub") {
+      if (!positive(raw.volume) || !Array.isArray(raw.dims) || raw.dims.length!==3 || !raw.dims.every(positive)) throw Error("Нет проверенных габаритов и объёма.");
+      Object.assign(p,{volume:raw.volume,dims:raw.dims});
+    }
+    return {kind:raw.kind,...p};
+  }
   if (raw.kind === "sections" || raw.kind==="reviewed") {
     const box = b => Array.isArray(b) && b.length===6 && b.every(Number.isFinite) && [0,1,2].every(i => b[i]<b[i+3]);
     const boxes = a => Array.isArray(a) && a.length<=64 && a.every(box);
@@ -69,13 +88,14 @@ function showViewport(api, model) {
   layout.maximizeGroup(layout.getPanel("cascadeView"));
   const css = doc.createElement("style");
   css.textContent = ".dv-tabs-and-actions-container{display:none!important} #appbody{height:100vh!important}";
+  if (embedded) css.textContent += " #guiPanel{display:none!important}";
   doc.head.append(css);
   api.fitCamera();
   const sections=["reviewed","sections"].includes(kind);
   const raisedOnRight=sections && model.adds.length>1 && model.adds[1][0]>model.adds[0][0];
-  api.setCameraAngle(kind==="faces" ? -40 : raisedOnRight ? 142 : sections ? -38 : 35, 34);
+  api.setCameraAngle(["hub","checkedHub"].includes(kind) ? 73 : kind==="faces" ? -40 : raisedOnRight ? 142 : sections ? -38 : 35, 34);
   const env=api._app.viewport.environment;
-  env.camera.position.sub(env.controls.target).multiplyScalar(1.13).add(env.controls.target);
+  env.camera.position.sub(env.controls.target).multiplyScalar(["hub","checkedHub"].includes(kind) ? .94 : 1.13).add(env.controls.target);
   env.controls.update();
   env.viewDirty=true;
   frame.classList.add("ready");
@@ -84,11 +104,12 @@ function showViewport(api, model) {
 async function generate(attempt) {
   const profile = parseProfile();
   const section = ["reviewed","sections"].includes(profile.kind);
-  const draft = profile.kind !== "solid" && profile.kind!=="reviewed";
+  const hub=["hub","checkedHub"].includes(profile.kind);
+  const draft = !["solid","reviewed","checkedHub"].includes(profile.kind);
   save.hidden = draft;
   frame.classList.remove("ready");
   frame.src = studioPath + "?pass=" + attempt;
-  document.querySelector("#dimensions").textContent = draft ? "" : section ? profile.dims.join(" × ")+" мм" : "Толщина " + profile.thickness + " мм · основание Z = 0";
+  document.querySelector("#dimensions").textContent = draft ? "" : section || hub ? profile.dims.join(" × ")+" мм" : "Толщина " + profile.thickness + " мм · основание Z = 0";
   const api = await until(() => frame.contentDocument?.URL.endsWith("?pass="+attempt) && frame.contentWindow.CascadeAPI?.isReady() && frame.contentWindow.CascadeAPI);
   api.getQuickStart();
   await until(() => !api.isWorking() && api.getConsoleLog().some(line => line.includes("Generation Complete")));
@@ -103,7 +124,7 @@ async function generate(attempt) {
     }, 30000);
   };
   status.textContent = "Построение тела по проверенному профилю…";
-  await invoke(section ? makeSections : profile.kind==="faces" ? makeFlanges : profile.kind==="views" ? makeProjections : makePart, "PART_BUILT");
+  await invoke(hub ? makeHub : section ? makeSections : profile.kind==="faces" ? makeFlanges : profile.kind==="views" ? makeProjections : makePart, "PART_BUILT");
   if (draft) {
     showViewport(api,profile);
     status.className="draft";
@@ -116,7 +137,7 @@ async function generate(attempt) {
     throw Error("STEP не содержит твёрдого тела в миллиметрах.");
   status.textContent = "Повторное открытие STEP и проверка геометрии…";
   api._app.engine.loadPrexistingExternalFiles({"part.step":{content:step}});
-  const report = await invoke(section ? inspectSections : inspectStep, "STEP_VERIFIED ");
+  const report = await invoke(hub ? inspectHub : section ? inspectSections : inspectStep, "STEP_VERIFIED ");
   const volume = Number(report.slice("STEP_VERIFIED ".length));
   if (!Number.isFinite(volume) || volume <= 0) throw Error("Нет подтверждённого объёма.");
   showViewport(api,profile);

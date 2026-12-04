@@ -13,7 +13,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = 64 * 1024
-APP = ("app.py", "preview_panel.py", "raster_preview.py", "section_preview.py", "section_review.py", "axonometry.py", "cad.py", "drawing.py", "vision.py", "model_install.py", "launcher.py",
+APP = ("app.py", "preview_panel.py", "raster_preview.py", "hub_preview.py", "hub_review.py", "section_preview.py", "section_review.py", "axonometry.py", "cad.py", "drawing.py", "vision.py", "model_install.py", "launcher.py",
        ".streamlit/config.toml", "desktop/main.cjs", "desktop/studio.cjs", "desktop/package.json",
        "examples/plate-120x70.pdf", "examples/step-80x50.pdf", "examples/unreadable.png",
        "LICENSE", "LICENSE-AGPL-3.0.txt", "NOTICE.md", "notices/Ollama-LICENSE.txt", "notices/CUDA-EULA.txt")
