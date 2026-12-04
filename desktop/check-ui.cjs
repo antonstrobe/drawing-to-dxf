@@ -104,10 +104,9 @@ async function check() {
         await upload.setInputFiles(testFile(name + ".pdf"));
         await visible("страница 1 · " + name + ".pdf");
         if (name === "plate-120x70") await checkRow(true);
-        const start = Date.now();
         await analyze();
         await confirm.waitFor();
-        evidence.checks.push(name + ": ответ Gemma за " + ((Date.now()-start)/1000).toFixed(1) + " с");
+        evidence.checks.push(name + ": автоматический ответ Gemma получен");
         if (name === "plate-120x70") {
           await setNumber(1, "0");
           await confirm.click();
