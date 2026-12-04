@@ -30,14 +30,15 @@ app.whenReady().then(async () => {
   local.webRequest.onBeforeRequest((request, done) => done({ cancel: !allowedURL(request.url) }));
   local.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
   local.on("will-download", (_event, item) => {
-    if (!allowedURL(item.getURL()) || !item.getFilename().toLowerCase().endsWith(".dxf")) {
+    const step = item.getFilename() === "part.step" && item.getURL().startsWith("blob:" + origin + "/");
+    if (!allowedURL(item.getURL()) || (!step && !item.getFilename().toLowerCase().endsWith(".dxf"))) {
       item.cancel();
       return;
     }
     item.setSaveDialogOptions({
-      title: "Сохранить DXF",
+      title: step ? "Сохранить STEP" : "Сохранить DXF",
       defaultPath: path.join(app.getPath("downloads"), path.basename(item.getFilename())),
-      filters: [{ name: "Чертёж DXF", extensions: ["dxf"] }],
+      filters: step ? [{name:"Твёрдое тело STEP",extensions:["step","stp"]}] : [{ name: "Чертёж DXF", extensions: ["dxf"] }],
     });
   });
   const window = new BrowserWindow({

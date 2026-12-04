@@ -55,3 +55,12 @@
 !/notices/LICENSE_LGPL_21.txt
 !/notices/OCCT_LGPL_EXCEPTION.txt
 !/desktop/check-profiles.cjs
+!/preview_panel.py
+!/raster_preview.py
+!/desktop/solid/projections.js
+!/axonometry.py
+!/desktop/check-preview.cjs
+
+!/section_preview.py
+!/section_review.py
+!/test_section_review.py

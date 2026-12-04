@@ -33,7 +33,6 @@ async function check() {
     const visible = (text) => page.getByText(text, { exact: false }).first().waitFor();
     const download = button("Скачать DXF");
     const confirm = button("Подтвердить геометрию и размеры");
-    const recognize = button("Распознать");
     async function waitForDownload(enabled) {
       // Streamlit retains the prior widget briefly while applying a rerun.
       await page.waitForFunction(wanted => {
@@ -51,7 +50,6 @@ async function check() {
     async function analyze() {
       const success = page.getByText("Получен ответ Gemma.", { exact: false });
       const failure = page.getByText(/Ответ Ollama не прошёл|Локальная Ollama недоступна/);
-      await recognize.click();
       await success.or(failure).first().waitFor({ timeout: 260000 });
       assert.equal(await failure.count(), 0, "Ollama отклонила ответ, см. экран проверки");
     }
@@ -98,7 +96,6 @@ async function check() {
     await waitForDownload(false);
     await page.locator('img[alt="Выбранная область чертежа"]').waitFor();
     if (mode === "offline") {
-      await recognize.click();
       await visible("Локальная Ollama недоступна");
       await waitForDownload(false);
       evidence.checks.push("Ollama остановлена, Electron показывает отказ, скачивание отключено");

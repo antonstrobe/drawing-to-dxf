@@ -58,7 +58,7 @@ class Geometry:
 
 def geometry(view):
     if not view.vector:
-        raise ValueError("Растровый ввод. Проверяемых векторных примитивов нет, экспорт отключён.")
+        raise ValueError("Растровый ввод. Для DXF требуются векторные примитивы PDF.")
     if view.issues:
         raise ValueError(" ".join(dict.fromkeys(view.issues)))
     loops = contours(view.lines)

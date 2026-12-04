@@ -44,7 +44,9 @@ def prepare(checkout, deps):
     for name in ("manifest.webmanifest","css/main.css","lib/dockview-core/dockview.css",
                  "textures/dullFrontLitMetal.png","icon"):
         copy(studio/name,name)
-    copy(core/"fonts/Roboto.ttf","fonts/Roboto.ttf")
+    # Cascade requests three font aliases. All use its bundled open Roboto face.
+    for font in ("Roboto","Papyrus","Consolas"):
+        copy(core/"fonts/Roboto.ttf",f"fonts/{font}.ttf")
     copy(deps/"monaco-editor/min","monaco-editor/min")
     copy(deps/"opencascade.js/dist/cascadestudio.d.ts","typedefs/cascadestudio.d.ts")
     copy(deps/"@types/three/index.d.ts","typedefs/three.d.ts")

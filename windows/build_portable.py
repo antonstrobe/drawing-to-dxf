@@ -13,7 +13,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = 64 * 1024
-APP = ("app.py", "cad.py", "drawing.py", "vision.py", "model_install.py", "launcher.py",
+APP = ("app.py", "preview_panel.py", "raster_preview.py", "section_preview.py", "section_review.py", "axonometry.py", "cad.py", "drawing.py", "vision.py", "model_install.py", "launcher.py",
        ".streamlit/config.toml", "desktop/main.cjs", "desktop/studio.cjs", "desktop/package.json",
        "examples/plate-120x70.pdf", "examples/step-80x50.pdf", "examples/unreadable.png",
        "LICENSE", "LICENSE-AGPL-3.0.txt", "NOTICE.md", "notices/Ollama-LICENSE.txt", "notices/CUDA-EULA.txt")
@@ -53,6 +53,9 @@ def payload():
             raise ValueError(f"{name}: expected {version}, found {dist.version}")
         for item in dist.files or []:
             if item.is_absolute() or any(p in {"..", "tests", "__pycache__"} for p in item.parts):
+                continue
+            # Image contours use the core bindings. The optional FFmpeg video plugin is unused.
+            if name == "opencv-python-headless" and item.name.startswith("opencv_videoio_ffmpeg"):
                 continue
             src = packages / item
             if not src.is_relative_to(packages) or src in seen or not src.is_file():

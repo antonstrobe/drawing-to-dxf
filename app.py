@@ -1,5 +1,4 @@
 import base64
-import json
 import hashlib
 import io
 import math
@@ -9,6 +8,9 @@ from pathlib import Path
 import streamlit as st
 from PIL import ImageDraw
 
+from section_review import review as review_sections
+from preview_panel import show as show_part, encode
+from raster_preview import reconstruct
 from cad import profile_mm, export_dxf, geometry, scale_for
 from drawing import metadata, read_view
 from vision import MODEL, recognize
@@ -19,6 +21,7 @@ EXAMPLES = {"Пластина 120 × 70": "plate-120x70.pdf", "Ступенча�
 FACTORS = {"мм": 1.0, "см": 10.0, "дюйм": 25.4}
 st.set_page_config(page_title="Чертёж → DXF", layout="wide")
 st.html("""<style>
+.stMainBlockContainer{padding-top:1.6rem}
 [data-testid="stToolbar"],[data-testid="stMainMenu"] {display:none}
 .st-key-source_row [data-testid="stHorizontalBlock"] {gap:16px;align-items:flex-end}
 .st-key-source_row [data-testid="stColumn"] {min-width:0}
@@ -43,13 +46,13 @@ st.html("""<style>
 }
 </style>""")
 st.title("Чертёж → DXF")
-st.caption("Один плоский вид · локальная Gemma 4 · экспорт в миллиметрах")
+st.caption("Чертёж и 3D-модель · локальная Gemma 4 · экспорт в миллиметрах")
 ss = st.session_state
 
 
 def set_source(name, data):
     ss.source = (name, data)
-    ss.pop("active", None)
+    # The content digest, page and region select the cached analysis.
 
 
 def uploaded(key):
@@ -67,13 +70,17 @@ def load_example(choice):
     ss.upload_index = ss.get("upload_index",0)+1
 
 
-def preview(view, g, a, b, zoom, overlay, dimensions):
+def preview(view, g, a, b, zoom, overlay, dimensions, draft):
     img = view.image.copy()
     draw = ImageDraw.Draw(img)
     x,y,r,s = view.render_box or view.roi
     def xy(p):
         return ((p[0]-x)*img.width/(r-x), (p[1]-y)*img.height/(s-y))
     if overlay:
+        if draft:
+            for label,(left,top,width,height) in draft["boxes"].items():
+                draw.rectangle((left,top,left+width-1,top+height-1),outline="#4bdeb0",width=2)
+                draw.text((left+3,top+3),{"front":"F","top":"T","side":"S","iso":"ISO"}[label],fill="white",stroke_width=1,stroke_fill="black")
         for p,q in view.lines:
             draw.line((xy(p),xy(q)),fill="#4bdeb0",width=3)
         for i, ((cx,cy),rad) in enumerate(view.circles,1):
@@ -103,8 +110,8 @@ upload_key = f"upload{ss.get('upload_index',0)}"
 upload_col.file_uploader("PDF, PNG или JPEG до 25 МБ",type=["pdf","png","jpg","jpeg"],key=upload_key,on_change=uploaded,args=(upload_key,))
 choice = example_col.selectbox("Тестовый чертёж",list(EXAMPLES))
 button_col.button("Загрузить пример",on_click=load_example,args=(choice,),width="stretch")
-setup_panel(st)
 if "source" not in ss:
+    setup_panel(st)
     st.info("Загрузите файл или выберите тестовый чертёж.")
     st.stop()
 name,data = ss.source
@@ -128,14 +135,16 @@ try:
         ss.active,ss.view = identity,view
         ss.analysis = None
         ss.problem = None
+        ss.auto_read = True
         ss.pop("verified",None)
+        ss.pop("shape_draft",None)
         ss.version = ss.get("version",0)+1
     view = ss.view
 except Exception as error:
     st.error(f"Не удалось прочитать страницу. {error}")
     st.stop()
 
-left,right = st.columns([1.45,1])
+left,right = st.container(key="drawing_workspace").columns([1,1])
 g = None
 try:
     g = geometry(view)
@@ -143,19 +152,53 @@ try:
 except ValueError as error:
     issue = str(error)
 
+if "shape_draft" not in ss:
+    ss.shape_draft = None if g else reconstruct(view.image)
+draft = ss.shape_draft
 with right:
+    st.subheader("3D-модель детали")
+    method = "По сечениям" if draft and draft.get("sections") else "По проекциям"
+    if draft and draft.get("iso"):
+        method = "По изометрии"
+        if draft.get("profiles"):
+            method = st.selectbox("Построение модели",["По изометрии","По проекциям"],key=f"method{digest}{page}{roi}")
+    panel_slot = st.empty()
+    thickness = st.number_input("Толщина детали, мм", min_value=0.0, value=None, step=0.5,
+                                format="%.3f", placeholder="По документации", disabled=g is None,
+                                key=f"thickness{digest}{page}{roi}")
+
+    reviewed = None
+    if draft and draft.get("sections") and not ss.get("auto_read"):
+        reviewed = review_sections(draft["sections"], f"{digest}/{page}/{roi}")
+
+def display_part(scale=None):
+    with panel_slot.container():
+        show_part(g,draft,scale,thickness,issue,method,reviewed)
+
+with st.container():
     st.subheader("Распознавание")
     st.text(f"{MODEL} · страница {page} · {name}")
-    if st.button("Распознать",type="primary"):
+    requested = st.button("Распознать",type="primary",help="Повторно прочитать подписи выбранной области.")
+    if requested:
+        ss.auto_read = True
+    if ss.get("auto_read",False):
         ss.analysis = None
         ss.problem = None
         ss.pop("verified",None)
         ss.version += 1
+        display_part()
+        with left:
+            st.subheader("Чертёж")
+            preview(view,g,None,None,100,True,view.dimensions,draft)
+        setup_panel(st)
         with st.spinner("Gemma читает выбранную область..."):
             try:
                 ss.analysis = recognize(view)
             except ValueError as error:
                 ss.problem = str(error)
+        ss.auto_read = False
+        st.rerun()
+    setup_panel(st)
     if ss.problem:
         st.error(ss.problem)
     if ss.analysis:
@@ -185,7 +228,7 @@ with left:
     zoom = z.select_slider("Увеличение, %",options=[75,100,150,200,300],value=100)
     overlay = o.checkbox("Показать геометрию",value=True,help="Переключает слой найденных линий, окружностей, подписей и опорного отрезка.")
     o.caption("✓ Слой включён" if overlay else "Слой выключен")
-    preview(view,g,a,b,zoom,overlay,view.dimensions+hypotheses)
+    preview(view,g,a,b,zoom,overlay,view.dimensions+hypotheses,draft)
 
 dims = view.dimensions+hypotheses
 st.subheader("Размеры и источники")
@@ -199,6 +242,7 @@ for i,d in enumerate(dims,1):
 table = st.empty()
 
 def stop_with_table(message=None):
+    display_part()
     if rows:
         table.dataframe(rows,hide_index=True)
     if message:
@@ -315,18 +359,9 @@ table.dataframe(rows,hide_index=True)
 st.success(f"Проверено. Масштаб {ss.verified[2]:.6g} мм/{view.unit}. DXF повторно открыт.")
 st.download_button("Скачать DXF",ss.verified[1],file_name=f"{Path(name).stem}-p{page}.dxf",mime="application/dxf")
 
-st.subheader("Модель для STEP")
-st.caption("Профиль постоянной толщины. Все внутренние контуры становятся сквозными отверстиями. Основание на Z = 0.")
-thickness = st.number_input("Толщина детали, мм", min_value=0.0, value=None, step=0.5,
-                            format="%.3f", placeholder="Введите по чертежу", key=f"thickness{ss.version}")
+display_part(ss.verified[2])
 if thickness and math.isfinite(thickness):
     loops, circles = profile_mm(g, ss.verified[2])
-    payload = json.dumps({"loops": loops, "circles": circles, "thickness": thickness},
-                         separators=(",", ":"), allow_nan=False).encode("ascii")
-    token = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
-    if len(token) < 1500000:
+    token = encode({"loops":loops,"circles":circles,"thickness":thickness})
+    if len(token)<1500000:
         st.link_button("Открыть 3D в Cascade Studio", "http://127.0.0.1:8517/cascade#" + token)
-    else:
-        st.error("Профиль слишком велик для передачи в окно Cascade Studio.")
-else:
-    st.caption("Чтобы открыть 3D, задайте положительную толщину.")
